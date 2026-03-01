@@ -1,0 +1,93 @@
+# k8s/services/url-service.yaml
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: url-service
+  namespace: urlshortener
+spec:
+  selector:
+    app: url-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: url-service
+  namespace: urlshortener
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: url-service
+  template:
+    metadata:
+      labels:
+        app: url-service
+    spec:
+      containers:
+      - name: url-service
+        image: urlshortener/url-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8081
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: docker
+        - name: SERVER_PORT
+          value: "8081"
+        - name: SNOWFLAKE_MACHINE_ID
+          value: "1"
+        - name: EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: EUREKA_SERVER_URL
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:postgresql://postgres-shard-0:5432/urlshortener_shard_0?serverTimezone=UTC
+        - name: SPRING_DATASOURCE_SHARD_0_JDBC_URL
+          value: jdbc:postgresql://postgres-shard-0:5432/urlshortener_shard_0?serverTimezone=UTC
+        - name: SPRING_DATASOURCE_SHARD_1_JDBC_URL
+          value: jdbc:postgresql://postgres-shard-1:5432/urlshortener_shard_1?serverTimezone=UTC
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: POSTGRES_USER
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: POSTGRES_PASSWORD
+        - name: SPRING_DATA_REDIS_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: REDIS_HOST
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: KAFKA_BOOTSTRAP_SERVERS
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 90
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 60
+          periodSeconds: 10

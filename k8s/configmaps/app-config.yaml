@@ -1,0 +1,14 @@
+# k8s/configmaps/app-config.yaml
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: urlshortener
+data:
+  EUREKA_SERVER_URL: "http://eureka-server:8761/eureka/"
+  POSTGRES_SHARD_0_HOST: "postgres-shard-0"
+  POSTGRES_SHARD_1_HOST: "postgres-shard-1"
+  REDIS_HOST: "redis"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  TZ: "UTC"

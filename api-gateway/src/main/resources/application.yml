@@ -1,0 +1,63 @@
+# api-gateway/src/main/resources/application.yml
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  
+  # Fixed: Updated to new property format
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true  # ← Enable service discovery
+          lower-case-service-id: true
+      routes:
+        # URL Service Routes
+        - id: shorten-url
+          uri: lb://url-shortener
+          predicates:
+            - Path=/web/v1/shorten
+            - Method=POST
+          filters:
+            - name: RateLimitFilter
+
+        - id: redirect-url
+          uri: lb://url-shortener
+          predicates:
+            - Path=/web/v1/{shortCode}
+            - Method=GET
+          filters:
+            - StripPrefix=0
+        
+        # Analytics Service Routes
+        - id: analytics
+          uri: lb://analytics-service
+          predicates:
+            - Path=/analytics/**
+          filters:
+            - StripPrefix=0
+        
+        # Rate Limiter Service Routes
+        - id: rate-limiter
+          uri: lb://rate-limiter-service
+          predicates:
+            - Path=/rate-limit/**
+          filters:
+            - StripPrefix=0
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
